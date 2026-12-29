@@ -118,6 +118,9 @@ const server = http.createServer((req, res) => {
 				proxyReq.destroy();
 			});
 
+			// piping into a response the caller already closed throws, which would take down the whole process
+			res.on('close', () => proxyReq.destroy());
+
 			proxyReq.end();
 		} catch (err) {
 			res.writeHead(400);
