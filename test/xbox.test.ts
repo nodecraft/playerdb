@@ -21,6 +21,7 @@ type Route = { match: (url: string) => boolean; reply: () => Response; };
 let routes: Route[] = [];
 let upstreamCalls: string[] = [];
 
+// eslint-disable-next-line antislop-tests/no-fetch-stub -- only xbl.io is stubbed, everything else still reaches the network
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 	const url = input instanceof Request ? input.url : String(input);
 	if (!url.startsWith('https://xbl.io')) {
@@ -39,7 +40,7 @@ afterAll(() => {
 });
 
 function quotaJson(body: unknown, remaining: number) {
-	return new Response(JSON.stringify(body), {
+	return Response.json(body, {
 		status: 200,
 		headers: {
 			'content-type': 'application/json;charset=utf-8',
@@ -178,8 +179,8 @@ describe('xbox throughput hardening', () => {
 	it('backs off for the window upstream reports on a hard 429', async () => {
 		routes.push({
 			match: url => url.includes('gt=HardLimit'),
-			reply: () => new Response(
-				JSON.stringify({ code: 'RATE_LIMIT_EXCEEDED', limit: 500, spent: 500, retryAfter: 2726 }),
+			reply: () => Response.json(
+				{ code: 'RATE_LIMIT_EXCEEDED', limit: 500, spent: 500, retryAfter: 2726 },
 				{
 					status: 429,
 					headers: { 'content-type': 'application/json;charset=utf-8', 'x-ratelimit-remaining': '0' },
@@ -246,7 +247,7 @@ describe('xbox throughput hardening', () => {
 		);
 		routes.push({
 			match: url => url.includes('gt=BrokenUp'),
-			reply: () => new Response(JSON.stringify({ code: 500 }), {
+			reply: () => Response.json({ code: 500 }, {
 				status: 500,
 				headers: { 'content-type': 'application/json' },
 			}),

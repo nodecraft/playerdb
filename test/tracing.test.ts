@@ -56,7 +56,7 @@ const originalEnterSpan = tracing.enterSpan.bind(tracing);
 
 interface RecordedSpan {
 	name: string;
-	attributes: Record<string, string | number | boolean | undefined>;
+	attributes: Record<string, Parameters<Parameters<Parameters<typeof tracing.enterSpan>[1]>[0]['setAttribute']>[1]>;
 }
 
 // Records each span's name and `setAttribute` calls while delegating to the

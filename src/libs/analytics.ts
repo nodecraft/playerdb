@@ -22,7 +22,7 @@ export function writeDataPoint(
 	// anonymous Tiers user agents
 	// They look like: Tiers 0.4.1_1.21-1.21.1 on 1.21.1 played by cherryjimbo
 	if (userAgent.startsWith('Tiers ') && userAgent.includes('played by ')) {
-		userAgent = userAgent.split('played by ')[0].trim();
+		userAgent = userAgent.split('played by ', 1)[0].trim();
 	}
 
 	const type = data.type || 'unknown';
