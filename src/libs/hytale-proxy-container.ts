@@ -57,7 +57,7 @@ export class HytaleProxyContainer extends DurableObject<Environment> {
 				if (startAttempted) {
 					lastError = await this.getExitReason();
 					if (!hasMessage(lastError, NO_INSTANCE_ERROR)) {
-						throw lastError;
+						break;
 					}
 				}
 				this.container.start({ enableInternet: true });

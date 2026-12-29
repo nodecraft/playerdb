@@ -65,11 +65,11 @@ const proxyServer: FetchHandler = (request) => {
 };
 
 // The constructor only accepts a genuine DurableObjectState, so borrow one from a class that needs no container.
-async function withProxy(container: FakeContainer, callback: (proxy: HytaleProxyContainer) => Promise<void> | void) {
+async function withProxy(container: FakeContainer, callback: (proxy: HytaleProxyContainer, state: DurableObjectState) => Promise<void> | void) {
 	const stub = env.HYTALE_TOKEN_MANAGER.getByName(crypto.randomUUID());
 	await runInDurableObject(stub, async (_instance, state) => {
 		Object.defineProperty(state, 'container', { value: container });
-		await callback(new HytaleProxyContainer(state, env));
+		await callback(new HytaleProxyContainer(state, env), state);
 	});
 }
 
@@ -156,6 +156,18 @@ describe('hytale proxy container', () => {
 
 			expect(response.status).toBe(status);
 			expect(container.start).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	it('restarts the durable object when the container service connection is lost during startup', async () => {
+		const container = new FakeContainer(proxyServer);
+		container.failures = [new Error('Network connection lost.')];
+		await withProxy(container, async (proxy, state) => {
+			const abort = vi.spyOn(state, 'abort').mockImplementation(() => {});
+			const response = await proxy.fetch(proxyRequest());
+
+			expect(response.status).toBe(500);
+			expect(abort).toHaveBeenCalledTimes(1);
 		});
 	});
 
