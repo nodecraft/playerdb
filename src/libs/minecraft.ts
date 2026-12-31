@@ -20,6 +20,10 @@ const cacheTtl = oneDay * 7; // 7 days
 const responseCacheTtl = oneDay * 5; // 5 days
 const invalidTtl = 60 * 60; // invalid names can become valid when registered, so keep the negative cache short
 const invalidSentinel = { __invalid: true };
+// a cached 429 would keep pushing lookups down the fallback chain, and KV already handles misses
+const upstreamCacheTtl = { '200': cacheTtl, '201-599': -1 };
+// Mojang only issues v4 UUIDs; offline-mode (v3) and Floodgate (v0) ones can never resolve
+const mojangUUID = /^[\da-f]{12}4[\da-f]{19}$/i;
 // KV edge-caches negative lookups for the full cacheTtl, so a long read TTL would hide
 // freshly written entries (incl. invalid sentinels) from colos that already saw a miss
 const kvReadCacheTtl = 300;
@@ -65,7 +69,7 @@ const helpers = {
 				method: 'GET',
 				cf: {
 					cacheEverything: true,
-					cacheTtl,
+					cacheTtlByStatus: upstreamCacheTtl,
 				},
 				signal: AbortSignal.timeout(5000),
 			});
@@ -84,7 +88,8 @@ const helpers = {
 		} catch {
 			// we tried
 		}
-		if (response.status === 404 && body?.errorMessage?.includes?.('Couldn\'t find any profile with name')) {
+		// the nodecraft API replaces Mojang's own error body with this one
+		if (response.status === 404 && body?.error === 'Player not found') {
 			throw new failCode('minecraft.invalid_username', { statusCode: 400 });
 		}
 
@@ -310,7 +315,7 @@ const helpers = {
 				method: 'GET',
 				cf: {
 					cacheEverything: true,
-					cacheTtl,
+					cacheTtlByStatus: upstreamCacheTtl,
 				},
 				signal: AbortSignal.timeout(5000),
 			});
@@ -495,7 +500,7 @@ const mojangLib = {
 			}
 			return results;
 		}
-		const lookup = String(uuid).replaceAll('-', '');
+		const lookup = uuid.replaceAll('-', '');
 		try {
 			try {
 				// try over TCP first
@@ -557,6 +562,9 @@ const lookup = async function lookup(
 	const returnData: Record<string, any> = { meta: {} };
 	let profile;
 	if (username.length === 32 || username.length === 36) {
+		if (!mojangUUID.test(username.replaceAll('-', ''))) {
+			throw new failCode('minecraft.invalid_username', { statusCode: 400 });
+		}
 		profile = await mojangLib.profile(username, env, ctx);
 	} else {
 		// max 25 characters for a username
