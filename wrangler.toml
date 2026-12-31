@@ -15,6 +15,10 @@ analytics_engine_datasets = [
 	{ binding = "PLAYERDB_ANALYTICS" }
 ]
 
+# off so dev and tests run without Docker, use `npm run dev -- --enable-containers` to run the Hytale proxy locally
+[dev]
+enable_containers = false
+
 # 7.5rps per IP + user agent (75 requests / 10s)
 [[ratelimits]]
 name = "PLAYERDB_RATE_LIMIT"

@@ -71,7 +71,7 @@ class errorCode extends Error {
 
 const camelCase = (str: string): string => str
 	.toLowerCase()
-	.replaceAll(/[^\dA-Za-z]+(.)/g, (_, chr) => chr.toUpperCase());
+	.replaceAll(/[^\dA-Z]+(.)/gi, (_, chr) => chr.toUpperCase());
 
 const camelCaseCache: Record<string, string> = {};
 

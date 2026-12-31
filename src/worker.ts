@@ -59,7 +59,7 @@ class copyrightUpdate {
 	buffer?: string;
 	element(element: Element) {
 		this.buffer = '';
-		// eslint-disable-next-line unicorn/prefer-dom-node-dataset
+		// eslint-disable-next-line unicorn/dom-node-dataset
 		element.setAttribute('data-rewritten', 'true');
 	}
 	text(text: Text) {
@@ -75,7 +75,7 @@ class copyrightUpdate {
 		}
 	}
 }
-const filesRegex = /(.*\.(ac3|avi|bmp|br|bz2|css|cue|dat|doc|docx|dts|eot|exe|flv|gif|gz|htm|html|ico|img|iso|jpeg|jpg|js|json|map|mkv|mp3|mp4|mpeg|mpg|ogg|pdf|png|ppt|pptx|qt|rar|rm|svg|swf|tar|tgz|ttf|txt|wav|webp|webm|webmanifest|woff|woff2|xls|xlsx|xml|zip))$/;
+const filesRegex = /.*\.(?:ac3|avi|bmp|br|bz2|css|cue|dat|doc|docx|dts|eot|exe|flv|gif|gz|htm|html|ico|img|iso|jpeg|jpg|js|json|map|mkv|mp3|mp4|mpeg|mpg|ogg|pdf|png|ppt|pptx|qt|rar|rm|svg|swf|tar|tgz|ttf|txt|wav|webp|webm|webmanifest|woff|woff2|xls|xlsx|xml|zip)$/;
 
 const app = new Hono<HonoEnv>();
 
@@ -130,9 +130,7 @@ app.use('*', async (ctx, next) => {
 		// override content type header for favicon svg
 		if (url.pathname === '/favicon.svg') {
 			asset.headers.set('content-type', 'image/svg+xml');
-		}
-
-		if (url.pathname === '/') {
+		} else if (url.pathname === '/') {
 			const transformed = new HTMLRewriter()
 				.on('span#copyrightDate', new copyrightUpdate())
 				.transform(asset);
@@ -167,7 +165,7 @@ app.use('/api/*', async (ctx, next) => {
 	// Normalize cache key: lowercase the query for case-insensitive lookups (e.g., Minecraft usernames)
 	const normalizedUrl = new URL(url);
 	normalizedUrl.pathname = normalizedUrl.pathname.toLowerCase();
-	const cacheKey = normalizedUrl.toString();
+	const cacheKey = normalizedUrl.href;
 
 	const response = await cache.match(cacheKey); // try to find match for this request in the edge cache
 	if (process.env.NODE_ENV !== 'development' && response) {
@@ -236,11 +234,11 @@ app.use('/api/*', async (ctx, next) => {
 					const secondaryUrl = new URL(cacheKey);
 					secondaryUrl.pathname = secondaryUrl.pathname.slice(0, secondaryUrl.pathname.length - lookupQuery.toLowerCase().length) + responseData.data.player.id.toLowerCase();
 					// Reconstruct response from parsed data (avoids upfront clone)
-					const secondaryCacheResponse = new Response(JSON.stringify(responseData), {
+					const secondaryCacheResponse = Response.json(responseData, {
 						status: ctx.res.status,
 						headers: ctx.res.headers,
 					});
-					await cache.put(secondaryUrl.toString(), secondaryCacheResponse);
+					await cache.put(secondaryUrl.href, secondaryCacheResponse);
 				}
 			} catch (err) {
 				// we tried to cache more. No problem if this doesn't work
@@ -329,7 +327,7 @@ app.onError((err, ctx) => {
 		const url = ctx.get('url');
 		const normalizedUrl = new URL(url);
 		normalizedUrl.pathname = normalizedUrl.pathname.toLowerCase();
-		ctx.executionCtx.waitUntil(cache.put(normalizedUrl.toString(), errorResponse.clone()));
+		ctx.executionCtx.waitUntil(cache.put(normalizedUrl.href, errorResponse.clone()));
 	}
 
 	return errorResponse;
@@ -358,7 +356,7 @@ export default {
 				});
 			}
 			const responseData = helpers.code('api.internal_error');
-			return new Response(JSON.stringify(responseData), {
+			return Response.json(responseData, {
 				status: 500,
 				headers: apiHeader,
 			});

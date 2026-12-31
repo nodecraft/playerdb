@@ -1,5 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
+import { pipeline } from 'node:stream';
 
 interface ProxyRequest {
 	url: string;
@@ -89,19 +90,36 @@ const server = http.createServer((req, res) => {
 				res.writeHead(status, {
 					'Content-Type': proxyRes.headers['content-type'] ?? 'application/json',
 				});
-				proxyRes.pipe(res);
+				pipeline(proxyRes, res, (err) => {
+					if (err) {
+						console.error(`[Container] Response for ${targetUrl.pathname} was cut short:`, err.message);
+					}
+				});
 			});
 
+			// destroying the request also emits an error, so only the error handler responds
+			let timedOut = false;
 			proxyReq.on('error', (err) => {
+				if (res.headersSent) {
+					res.destroy();
+					return;
+				}
+				if (timedOut) {
+					res.writeHead(504);
+					res.end(JSON.stringify({ error: 'Proxy request timeout' }));
+					return;
+				}
 				res.writeHead(502);
 				res.end(JSON.stringify({ error: 'Proxy request failed', message: err.message }));
 			});
 
 			proxyReq.setTimeout(10000, () => {
+				timedOut = true;
 				proxyReq.destroy();
-				res.writeHead(504);
-				res.end(JSON.stringify({ error: 'Proxy request timeout' }));
 			});
+
+			// piping into a response the caller already closed throws, which would take down the whole process
+			res.on('close', () => proxyReq.destroy());
 
 			proxyReq.end();
 		} catch (err) {

@@ -27,7 +27,7 @@ type RequestData = {
 const helpers = {
 	async request(data: RequestData) {
 		const url = new URL(apiUrl);
-		data.qs = data.qs || {};
+		data.qs ||= {};
 
 		url.search = new URLSearchParams(data.qs).toString();
 		url.pathname += data.path;

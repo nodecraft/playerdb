@@ -31,6 +31,12 @@ To run the app locally, install dependencies with `npm ci`, and you can then use
 npm run dev
 ```
 
+The Hytale proxy container is disabled locally by default. To run it as well, you'll need Docker on Linux, macOS, or WSL:
+
+```bash
+npm run dev -- --enable-containers
+```
+
 ### Testing
 To run tests, use the following command:
 ```bash

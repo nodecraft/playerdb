@@ -244,7 +244,7 @@ const helpers = {
 				player[helpers.map[setting.id as keyof typeof helpers.map]] = setting.value;
 			} else if (!helpers.skipFields.has(setting.id)) {
 				// Skip known unnecessary fields, cache camelCase conversion
-				const camelKey = camelCaseCache[setting.id] || (camelCaseCache[setting.id] = camelCase(setting.id));
+				const camelKey = camelCaseCache[setting.id] ||= camelCase(setting.id);
 				player.meta[camelKey] = setting.value;
 			}
 		}
@@ -260,7 +260,7 @@ const helpers = {
 			avatarUrl.searchParams.delete('mode');
 			avatarUrl.searchParams.set('h', '180');
 			avatarUrl.searchParams.set('w', '180');
-			player.avatar = avatarUrl.toString();
+			player.avatar = avatarUrl.href;
 		}
 
 		// fallback if GameDisplayPicRaw was not present

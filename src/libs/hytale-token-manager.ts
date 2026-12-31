@@ -293,9 +293,9 @@ export class HytaleTokenManager extends DurableObject<TokenManagerEnv> {
 				}
 				console.log('[Hytale] No env var refresh token available for fallback');
 			} else if (usingStoredToken) {
-				console.log('[Hytale] Server error — preserving stored refresh token for retry');
+				console.log('[Hytale] Server error, preserving stored refresh token for retry');
 			} else {
-				console.log('[Hytale] Env var refresh token failed — no fallback available. A new refresh token must be configured.');
+				console.log('[Hytale] Env var refresh token failed, no fallback available. A new refresh token must be configured.');
 			}
 			throw err;
 		}
@@ -327,12 +327,12 @@ export class HytaleTokenManager extends DurableObject<TokenManagerEnv> {
 			// storage even if the DO is evicted and re-instantiated
 			console.log('[Hytale] Refresh token unchanged, persisting to storage');
 			tokens.refreshToken = tokenResponse.refresh_token;
-			tokens.refreshTokenRotatedAt = tokens.refreshTokenRotatedAt || now;
+			tokens.refreshTokenRotatedAt ||= now;
 		} else {
 			// Server didn't return a refresh token — store the one we just used
 			console.log('[Hytale] No refresh token in response, preserving current token');
 			tokens.refreshToken = refreshToken;
-			tokens.refreshTokenRotatedAt = tokens.refreshTokenRotatedAt || now;
+			tokens.refreshTokenRotatedAt ||= now;
 		}
 
 		await this.saveTokens();
@@ -769,35 +769,6 @@ export class HytaleTokenManager extends DurableObject<TokenManagerEnv> {
 	}
 
 	/**
-	 * Report that a session received a rate limit (429)
-	 * Marks the session as rate-limited and optionally expands the pool
-	 */
-	async reportRateLimit(sessionToken: string): Promise<void> {
-		console.log('[Hytale] Rate limit reported for session');
-
-		await this.ctx.blockConcurrencyWhile(async () => {
-			const tokens = await this.loadTokens();
-
-			if (!tokens.sessions) {
-				return;
-			}
-
-			// Find and mark the session as rate-limited
-			const session = tokens.sessions.find(sess => sess.sessionToken === sessionToken);
-			if (session) {
-				session.rateLimitedUntil = Date.now() + SESSION_RATE_LIMIT_COOLDOWN;
-				console.log('[Hytale] Marked session as rate-limited for', SESSION_RATE_LIMIT_COOLDOWN / 1000, 'seconds');
-			}
-
-			tokens.lastRateLimitSeen = Date.now();
-			await this.saveTokens();
-		});
-
-		// Preemptively expand pool
-		await this.expandPool();
-	}
-
-	/**
 	 * Perform the actual session refresh/creation (called within blockConcurrencyWhile)
 	 * @deprecated Use pool-based session management instead
 	 */
@@ -874,6 +845,35 @@ export class HytaleTokenManager extends DurableObject<TokenManagerEnv> {
 			console.log('[Hytale] Performing session operation');
 			return this.doGetOrRefreshSession(force);
 		});
+	}
+
+	/**
+	 * Report that a session received a rate limit (429)
+	 * Marks the session as rate-limited and optionally expands the pool
+	 */
+	async reportRateLimit(sessionToken: string): Promise<void> {
+		console.log('[Hytale] Rate limit reported for session');
+
+		await this.ctx.blockConcurrencyWhile(async () => {
+			const tokens = await this.loadTokens();
+
+			if (!tokens.sessions) {
+				return;
+			}
+
+			// Find and mark the session as rate-limited
+			const session = tokens.sessions.find(sess => sess.sessionToken === sessionToken);
+			if (session) {
+				session.rateLimitedUntil = Date.now() + SESSION_RATE_LIMIT_COOLDOWN;
+				console.log('[Hytale] Marked session as rate-limited for', SESSION_RATE_LIMIT_COOLDOWN / 1000, 'seconds');
+			}
+
+			tokens.lastRateLimitSeen = Date.now();
+			await this.saveTokens();
+		});
+
+		// Preemptively expand pool
+		await this.expandPool();
 	}
 
 	/**
@@ -965,7 +965,7 @@ export class HytaleTokenManager extends DurableObject<TokenManagerEnv> {
 
 			// All sessions are rate-limited, pick the one whose rate-limit was set longest ago
 			// (most time for any token-level rate limit to have cleared)
-			const sorted = validSessions.sort((sessionA, sessionB) => (sessionA.rateLimitedUntil ?? 0) - (sessionB.rateLimitedUntil ?? 0));
+			const sorted = validSessions.toSorted((sessionA, sessionB) => (sessionA.rateLimitedUntil ?? 0) - (sessionB.rateLimitedUntil ?? 0));
 			console.log('[Hytale] All sessions rate-limited, using oldest for container fallback');
 			return { ok: true, token: sorted[0].sessionToken };
 		} catch (err: any) {

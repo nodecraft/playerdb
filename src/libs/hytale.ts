@@ -1,7 +1,7 @@
+import { HYTALE_TOKEN_MANAGER_ID } from '../types';
 import { writeDataPoint } from './analytics';
 import * as helperCodes from './helpers';
 import { errorCode, failCode } from './helpers';
-import { HYTALE_TOKEN_MANAGER_ID } from '../types';
 
 import type { Environment, HonoEnv } from '../types';
 import type { HytaleTokenManager } from './hytale-token-manager';
@@ -9,6 +9,8 @@ import type { TokenResult } from './hytale-token-manager';
 import type { Context } from 'hono';
 
 const ACCOUNT_DATA_URL = 'https://account-data.hytale.com';
+// keep in sync with max_instances in wrangler.toml
+const MAX_PROXY_INSTANCES = 80;
 
 const oneDay = 60 * 60 * 24;
 const kvCacheTtl = oneDay * 10; // 10 days for KV
@@ -208,8 +210,8 @@ const helpers = {
 	 * Make a request via the container proxy (bypasses IP-based rate limiting)
 	 */
 	async containerRequest(env: Environment, data: RequestData): Promise<any> {
-		const { getRandom } = await import('@cloudflare/containers');
-		const container = await getRandom(env.HYTALE_PROXY, 80); // Pick from up to 80 instances
+		// names must keep this format to reach the existing durable objects
+		const container = env.HYTALE_PROXY.getByName(`instance-${Math.floor(Math.random() * MAX_PROXY_INSTANCES)}`);
 
 		let response;
 		try {

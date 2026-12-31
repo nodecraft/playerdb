@@ -17,7 +17,7 @@ export function decodeChunked(data: string): string {
 
 		// Chunk size may have optional chunk extensions after semicolon (ignore them)
 		const sizeLine = data.slice(position, sizeEnd);
-		const sizeHex = sizeLine.split(';')[0].trim();
+		const sizeHex = sizeLine.split(';', 1)[0].trim();
 		const chunkSize = Number.parseInt(sizeHex, 16);
 
 		if (Number.isNaN(chunkSize)) {
